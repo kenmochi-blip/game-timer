@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>4人用ゲームタイマー Final (音声修正版)</title>
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#181a1b">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script>
+        if ('serviceWorker' in navigator) {
+            navigator.serviceWorker.register('sw.js');
+        }
+    </script>
+    <style>
+        :root {
+            --background-color: #181a1b; /* アイコン背景に合わせる */
+            --text-color: #ffffff;
+            --player1-color: #3498db;
+            --player2-color: #e74c3c;
+            --player3-color: #2ecc71;
+            --player4-color: #f1c40f;
+            --flash-color: #c0392b;
+        }
+
+        html, body {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            font-family: 'Helvetica Neue', Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            background-color: var(--background-color);
+            transition: background-color 0.2s;
+        }
+
+        #game-container {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+            user-select: none;
+        }
+
+        #timer-display {
+            color: var(--text-color);
+            font-size: 25vmin;
+            font-weight: bold;
+            padding: 40px;
+            border-radius: 30px;
+            transition: transform 0.5s ease-in-out, background-color 0.5s;
+            text-align: center;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="game-container">
+        <div id="timer-display">
+            Tap to Start
+        </div>
+    </div>
+
+    <script>
+        const TIME_LIMIT_SECONDS = 60;
+        const PLAYER_COUNT = 4;
+
+        const gameContainer = document.getElementById('game-container');
+        const timerDisplay = document.getElementById('timer-display');
+        
+        let currentPlayer = 0;
+        let timeLeft = TIME_LIMIT_SECONDS;
+        let timerInterval = null;
+        let totalRotation = -90;
+        
+        // --- 音声関連の変数 ---
+        let audioContext;
+        let isAudioUnlocked = false;
+        const explosionSound = new Audio("data:audio/wav;base64,UklGRigBAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABgAZGF0YQQBAAD//v/8/f7/+gDDAf8A/wD9AP8A9P/5/+3/6v/f/9X/x//C/8L/vv+5/7P/s/+v/6v/pP+g/6H/pv+m/6f/qv+v/7H/uP+8/7//wP/D/8f/zP/T/9f/3v/h/+f/7P/y//v//P8=");
+
+        function playAlertSound() {
+            if (!audioContext || !isAudioUnlocked) return;
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            const oscillator = audioContext.createOscillator();
+            const gainNode = audioContext.createGain();
+            oscillator.connect(gainNode);
+            gainNode.connect(audioContext.destination);
+            oscillator.type = 'triangle';
+            oscillator.frequency.setValueAtTime(1200, audioContext.currentTime);
+            gainNode.gain.setValueAtTime(0.2, audioContext.currentTime);
+            oscillator.start();
+            oscillator.stop(audioContext.currentTime + 0.15);
+        }
+        
+        function showExplosionScreen() {
+            if (isAudioUnlocked) explosionSound.play();
+            // 画面全体の背景をフラッシュ
+            document.body.style.backgroundColor = 'var(--flash-color)';
+            timerDisplay.style.display = 'none';
+        }
+
+        function formatTime(seconds) {
+            const min = Math.floor(seconds / 60);
+            const sec = seconds % 60;
+            return `${String(min).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
+        }
+        
+        function updateTimer() {
+            timeLeft--;
+            timerDisplay.textContent = formatTime(timeLeft);
+            if (timeLeft <= 5 && timeLeft > 0) {
+                playAlertSound();
+            }
+            if (timeLeft <= 0) {
+                clearInterval(timerInterval);
+                showExplosionScreen();
+            }
+        }
+
+        function nextTurn() {
+            timerDisplay.style.display = 'block';
+            clearInterval(timerInterval);
+            currentPlayer = (currentPlayer % PLAYER_COUNT) + 1;
+            totalRotation += 90;
+            timerDisplay.style.transform = `rotate(${totalRotation}deg)`;
+            
+            const playerColor = getComputedStyle(document.documentElement)
+                                  .getPropertyValue(`--player${currentPlayer}-color`);
+            
+            // 中央のタイマーと画面全体の背景色をプレイヤーの色にする
+            timerDisplay.style.backgroundColor = playerColor;
+            document.body.style.backgroundColor = playerColor;
+
+            timeLeft = TIME_LIMIT_SECONDS;
+            timerDisplay.textContent = formatTime(timeLeft);
+            timerInterval = setInterval(updateTimer, 1000);
+        }
+        
+        // --- 画面タップ時の処理 ---
+        gameContainer.addEventListener('click', () => {
+            if (!isAudioUnlocked) {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioContext.state === 'suspended') {
+                    audioContext.resume();
+                }
+                
+                explosionSound.volume = 0;
+                explosionSound.play().catch(e => console.error("Explosion sound unlock failed", e));
+                setTimeout(() => {
+                    explosionSound.pause();
+                    explosionSound.currentTime = 0;
+                    explosionSound.volume = 1;
+                }, 10);
+                
+                isAudioUnlocked = true;
+                console.log("🔊 Audio Unlocked!");
+            }
+            nextTurn();
+        });
+
+    </script>
+</body>
+</html>
