@@ -1,7 +1,8 @@
 {
-  "name": "4人用ゲームタイマー (Final)",
-  "short_name": "4Pタイマー",
-  "start_url": "index.html",
+  "name": "マルチプレイヤー・タイマー",
+  "short_name": "GameTimer",
+  "start_url": "./index.html",
+  "scope": "./",
   "display": "standalone",
   "background_color": "#181a1b",
   "theme_color": "#181a1b",
